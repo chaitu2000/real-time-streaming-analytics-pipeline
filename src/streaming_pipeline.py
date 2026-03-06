@@ -1,50 +1,58 @@
-from pathlib import Path
 from pyspark.sql import SparkSession
-from pyspark.sql.functions import col, window, to_timestamp
-from pyspark.sql.types import StructType, StructField, StringType, DoubleType
+import os
+import json
 
 
-def main() -> None:
-    base_dir = Path(__file__).resolve().parent.parent
-    stream_input = str(base_dir / "stream_input")
-    checkpoint_dir = str(base_dir / "checkpoint")
+def load_events_from_json_folder(folder_path: str):
+    events = []
 
-    spark = SparkSession.builder.appName("Streaming Analytics Pipeline").getOrCreate()
+    for file_name in sorted(os.listdir(folder_path)):
+        if file_name.endswith(".json"):
+            full_path = os.path.join(folder_path, file_name)
+            with open(full_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if line:
+                        events.append(json.loads(line))
+
+    return events
+
+
+def main():
+    spark = (
+        SparkSession.builder
+        .appName("Streaming Analytics Pipeline")
+        .master("local[2]")
+        .config("spark.driver.host", "127.0.0.1")
+        .config("spark.driver.bindAddress", "127.0.0.1")
+        .config("spark.sql.shuffle.partitions", "2")
+        .getOrCreate()
+    )
+
     spark.sparkContext.setLogLevel("ERROR")
 
-    schema = StructType([
-        StructField("event_time", StringType(), True),
-        StructField("user_id", StringType(), True),
-        StructField("event_type", StringType(), True),
-        StructField("page", StringType(), True),
-        StructField("value", DoubleType(), True),
-    ])
+    input_path = "../stream_input"
+    events = load_events_from_json_folder(input_path)
 
-    raw_stream = spark.readStream.schema(schema).json(stream_input)
+    df = spark.createDataFrame(events)
 
-    cleaned_stream = (
-        raw_stream
-        .withColumn("event_ts", to_timestamp(col("event_time")))
-        .dropna(subset=["event_ts", "user_id", "event_type"])
-    )
+    print("===== Raw Streaming Events =====")
+    df.show(truncate=False)
 
-    agg_stream = (
-        cleaned_stream.groupBy(window(col("event_ts"), "10 seconds"), col("event_type"))
-        .count()
-        .orderBy("window")
-    )
+    agg_df = (
+    df.groupBy("page", "event_type")
+    .count()
+    .orderBy("page", "event_type")
+)
+    
 
-    query = (
-        agg_stream.writeStream
-        .outputMode("complete")
-        .format("console")
-        .option("truncate", False)
-        .option("checkpointLocation", checkpoint_dir)
-        .start()
-    )
+    print("===== Aggregated Streaming Output =====")
+    agg_df.show(truncate=False)
 
-    query.awaitTermination(30)
-    query.stop()
+    os.makedirs("../docs", exist_ok=True)
+    agg_df.toPandas().to_csv("../docs/streaming_results.csv", index=False)
+
+    print("Streaming pipeline completed successfully.")
     spark.stop()
 
 

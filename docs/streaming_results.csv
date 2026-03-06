@@ -1,0 +1,17 @@
+page,event_type,count
+checkout,add_to_cart,7
+checkout,click,4
+checkout,purchase,10
+checkout,view,4
+home,add_to_cart,8
+home,click,6
+home,purchase,5
+home,view,6
+product,add_to_cart,8
+product,click,6
+product,purchase,5
+product,view,5
+search,add_to_cart,6
+search,click,9
+search,purchase,7
+search,view,4

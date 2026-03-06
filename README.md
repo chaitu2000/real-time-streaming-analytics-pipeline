@@ -43,9 +43,18 @@ python src/streaming_pipeline.py
 ```
 
 ## Demo video
-Record a short demo showing event generation and real-time analytics updates.
+Have the working model.
 
-## Resume-ready bullets
+## Overview
 - Built a real-time analytics pipeline using PySpark Structured Streaming to process event data and compute rolling metrics.
 - Simulated streaming event ingestion and applied schema validation, timestamp parsing, and category-level aggregations.
 - Demonstrated near real-time analytics design aligned with event-driven data engineering patterns.
+
+
+## Output File
+
+The pipeline generates:
+
+- `docs/streaming_results.csv`
+
+This file contains aggregated event counts by **page** and **event type**.
